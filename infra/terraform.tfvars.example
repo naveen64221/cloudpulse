@@ -1,0 +1,15 @@
+# Copy this file to terraform.tfvars (that copy is gitignored) and edit it.
+
+alert_email = "you@example.com"
+
+targets = [
+  { name = "GitHub profile", url = "https://github.com/naveen64221" },
+  { name = "DeployPilot repo", url = "https://github.com/naveen64221/deploypilot" },
+  { name = "StreamLake repo", url = "https://github.com/naveen64221/streamlake" },
+  # For the live demo: this repo does not exist yet, so it shows DOWN (HTTP 404).
+  # Create an empty public repo with this name on GitHub and it turns UP.
+  { name = "Demo site", url = "https://github.com/naveen64221/cloudpulse-demo" },
+]
+
+# If `terraform apply` says the GitHub OIDC provider already exists, set:
+# create_github_oidc_provider = false
