@@ -143,3 +143,9 @@ infra/               Terraform: DynamoDB, Lambdas, EventBridge, SNS, IAM, GitHub
 scripts/             tf.sh (Terraform with aws-login credentials), run-check.sh, preview.py
 tests/               33 tests
 ```
+
+## Lessons learned
+
+- **GitHub changed its OIDC subject format, and the first deploy failed.** Repositories created after July 2026 sign tokens as `repo:<owner>@<owner_id>/<repo>@<repo_id>:ref:...`. The role trusted only the old name-based form, so AWS refused with `Not authorized to perform sts:AssumeRoleWithWebIdentity`. The fix trusts only the ID-based form for this repo, which is stronger: a repo deleted and recreated with the same name gets new IDs and cannot assume the role.
+- **On-demand DynamoDB is not in the free tier**, provisioned capacity is, so the table uses 10 read and 5 write units.
+- **One failed check is not an outage.** Alerts wait for 2 failures in a row; a unit test makes sure a flapping site sends no email.
