@@ -1,0 +1,76 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check src tests scripts
+      - name: Unit + fake-AWS tests
+        run: pytest -q
+
+  terraform:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.17.3"
+      - name: Format
+        run: terraform fmt -check -recursive
+      - name: Validate
+        run: |
+          terraform init -backend=false -input=false
+          terraform validate
+
+  # Ships new Lambda code on every push to main, using GitHub OIDC (no AWS keys
+  # stored anywhere). Skipped until the repo variable AWS_DEPLOY_ROLE_ARN exists.
+  deploy:
+    needs: [test, terraform]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != ''
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # lets the job ask GitHub for an OIDC token
+    concurrency: deploy
+    env:
+      AWS_REGION: us-east-1
+    steps:
+      - uses: actions/checkout@v4
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: us-east-1
+      - name: Package
+        run: cd src && zip -qr ../lambda.zip cloudpulse -x '*__pycache__*'
+      - name: Update both functions
+        run: |
+          for fn in cloudpulse-checker cloudpulse-status; do
+            aws lambda update-function-code --function-name "$fn" --zip-file fileb://lambda.zip \
+              --query '{function:FunctionName,sha256:CodeSha256}' --output table
+            aws lambda wait function-updated-v2 --function-name "$fn"
+          done
+      - name: Smoke test - run one real check
+        run: |
+          aws lambda invoke --function-name cloudpulse-checker out.json > /dev/null
+          cat out.json; echo
+          python3 -c "import json; r = json.load(open('out.json')); assert r['checked'] > 0, r"
+      - name: Smoke test - status page answers
+        if: vars.STATUS_URL != ''
+        run: curl -fsS "${{ vars.STATUS_URL }}healthz"
