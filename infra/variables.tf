@@ -72,3 +72,15 @@ variable "create_github_oidc_provider" {
   type        = bool
   default     = true
 }
+
+variable "github_owner_id" {
+  description = "Numeric GitHub user ID. Repos created after July 2026 use ID-based OIDC subjects."
+  type        = string
+  default     = ""
+}
+
+variable "github_repo_id" {
+  description = "Numeric GitHub repository ID."
+  type        = string
+  default     = ""
+}

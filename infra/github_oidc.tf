@@ -33,7 +33,7 @@ data "aws_iam_policy_document" "github_assume" {
     condition {
       test     = "StringEquals"
       variable = "token.actions.githubusercontent.com:sub"
-      values   = ["repo:${var.github_repo}:ref:refs/heads/main"]
+      values   = [local.github_subject]
     }
   }
 }
@@ -63,4 +63,11 @@ resource "aws_iam_role_policy" "github_deploy" {
   name   = "deploy-lambda-code"
   role   = aws_iam_role.github_deploy.id
   policy = data.aws_iam_policy_document.github_deploy.json
+}
+
+# Repos created after July 2026 send an immutable OIDC subject with numeric
+# owner and repo IDs. When the IDs are set, trust ONLY that exact form.
+locals {
+  use_ids        = var.github_owner_id != "" && var.github_repo_id != ""
+  github_subject = local.use_ids ? "repo:${split("/", var.github_repo)[0]}@${var.github_owner_id}/${split("/", var.github_repo)[1]}@${var.github_repo_id}:ref:refs/heads/main" : "repo:${var.github_repo}:ref:refs/heads/main"
 }
