@@ -1,0 +1,6 @@
+# Lambda needs nothing extra (stdlib + the runtime's built-in boto3).
+# These are only for tests and linting on your laptop / in CI.
+boto3==1.45.6
+moto[dynamodb,sns]==5.2.7
+pytest==9.1.1
+ruff==0.17.8
